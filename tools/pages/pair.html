@@ -62,12 +62,12 @@ code { font-size: 13px; }
   <div class="card">
     <h2>No PhoneBox app yet?</h2>
     <p class="muted">Install it first (Android 5.0 or later), then scan the QR code again.</p>
-    <a class="btn secondary" href="https://github.com/ersinkoc/phonebox/releases/latest">Download the app</a>
+    <a class="btn secondary" href="https://github.com/NestorHuang/phonebox/releases/latest">Download the app</a>
   </div>
 
   <p class="muted">This page runs only in your browser. The pairing details are in the part of the link after <code>#</code>,
     which browsers never send to a server, and the page removes them from your history.
-    <a href="https://github.com/ersinkoc/phonebox/blob/main/PRIVACY.md" style="color:var(--accent)">Privacy policy</a></p>
+    <a href="https://github.com/NestorHuang/phonebox/blob/tw-stocks/PRIVACY.md" style="color:var(--accent)">Privacy policy</a></p>
 </div>
 <script>
 (() => {
@@ -105,7 +105,7 @@ code { font-size: 13px; }
   const query = ['v', 'pc', 'fp', 'port', 'h', 'c'].filter((k) => p.has(k)).map((k) => k + '=' + encodeURIComponent(p.get(k))).join('&');
   const android = /Android/i.test(navigator.userAgent);
   // A query parameter loads the fallback even in the tab that already shows the pairing card (#175).
-  const fallback = encodeURIComponent('https://ersinkoc.github.io/phonebox/pair/?cannot-open=1');
+  const fallback = encodeURIComponent('https://nestorhuang.github.io/phonebox/pair/?cannot-open=1');
   document.getElementById('open').href = android
     ? `intent://pair?${query}#Intent;scheme=phonebox;package=net.oxog.phonebox.deskpanel;S.browser_fallback_url=${fallback};end`
     : `phonebox://pair?${query}`;
