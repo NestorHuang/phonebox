@@ -1,0 +1,54 @@
+[
+ {
+  "Date": "1151207",
+  "Code": "0050",
+  "Name": "元大台灣50",
+  "TradeVolume": "218059945",
+  "TradeValue": "20175320444",
+  "OpeningPrice": "94.10",
+  "HighestPrice": "94.15",
+  "LowestPrice": "91.65",
+  "ClosingPrice": "91.65",
+  "Change": "-4.7500",
+  "Transaction": "318875"
+ },
+ {
+  "Date": "1151207",
+  "Code": "00625K",
+  "Name": "富邦上証+R",
+  "TradeVolume": "",
+  "TradeValue": "",
+  "OpeningPrice": "",
+  "HighestPrice": "",
+  "LowestPrice": "",
+  "ClosingPrice": "",
+  "Change": "0.0000",
+  "Transaction": ""
+ },
+ {
+  "Date": "1151207",
+  "Code": "00631L",
+  "Name": "元大台灣50正2",
+  "TradeVolume": "709785276",
+  "TradeValue": "17987418365",
+  "OpeningPrice": "26.17",
+  "HighestPrice": "26.19",
+  "LowestPrice": "24.70",
+  "ClosingPrice": "24.70",
+  "Change": "-2.6800",
+  "Transaction": "165947"
+ },
+ {
+  "Date": "1151207",
+  "Code": "2330",
+  "Name": "台積電",
+  "TradeVolume": "34631897",
+  "TradeValue": "75308842550",
+  "OpeningPrice": "2215.00",
+  "HighestPrice": "2235.00",
+  "LowestPrice": "2140.00",
+  "ClosingPrice": "2140.00",
+  "Change": "-120.0000",
+  "Transaction": "243917"
+ }
+]

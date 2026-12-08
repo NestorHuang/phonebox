@@ -19,6 +19,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
 
     private readonly Lock _gate = new();
     private readonly HttpClient _http = Http;
+    private TaiwanStocks? _taiwan; // tw/two codes (TaiwanStocks.cs); built on first use, after a test's HttpClient is set
     private Dictionary<string, StockQuote> _cache = [];
     private long _lastAttempt;
     private long _updatedAt;
@@ -34,7 +35,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     [GeneratedRegex(@"v_(\w+)=""([^""]*)""")]
     private static partial Regex LineRe();
 
-    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|us[a-z][a-z0-9]{0,7})\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\A(?:(?:sh|sz|bj)[0-9]{6}|hk[0-9]{5}|us[a-z][a-z0-9]{0,7}|tw(?:o?[0-9]{4}[0-9a-z]{0,2}|t00))\z", RegexOptions.CultureInvariant)]
     private static partial Regex CodePattern();
 
     internal static string? NormalizeCode(string? code)
@@ -67,13 +68,15 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
 
     private void Fetch(string[] symbols, long now)
     {
+        var next = new Dictionary<string, StockQuote>();
+        (_taiwan ??= new TaiwanStocks(_http, log)).Fetch(symbols, next, now);
         try
         {
-            var url = "https://qt.gtimg.cn/q=" + string.Join(",", symbols.Select(Sanitize));
-            var bytes = _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
+            var others = symbols.Where(c => !TaiwanStocks.Owns(c)).ToArray();
+            var url = "https://qt.gtimg.cn/q=" + string.Join(",", others.Select(Sanitize));
+            var bytes = others.Length == 0 ? [] : _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
             // qt.gtimg.cn answers in GB18030 (some HK names use chars outside GB2312)
             var text = Encoding.GetEncoding("GB18030").GetString(bytes);
-            var next = new Dictionary<string, StockQuote>();
             foreach (Match m in LineRe().Matches(text))
             {
                 var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
@@ -95,6 +98,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         catch (Exception ex)
         {
             log.LogWarning(ex, "stock fetch failed");
+            foreach (var (code, q) in next) _cache[code] = q;
             _error = "fetch failed";
         }
     }
@@ -108,6 +112,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         var watchlist = config.Get().Stocks;
         if (selected is null || !watchlist.Contains(selected, StringComparer.Ordinal))
             return Task.FromResult(new MinuteResult(null, 0, "", 0, "code not in watchlist"));
+        if (TaiwanStocks.Owns(selected)) return Task.FromResult(new MinuteResult(null, 0, "", 0, "no intraday data"));
         lock (_minuteGate)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

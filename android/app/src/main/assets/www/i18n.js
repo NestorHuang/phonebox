@@ -15626,7 +15626,7 @@
       "Chart grid (rows × columns)": "Chart grid (rows × columns)",
       "Stock watchlist": "Stock watchlist",
       "Symbols (one per line, up to 20)": "Symbols (one per line, up to 20)",
-      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.",
+      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Use sh, sz or bj for mainland China, hk for Hong Kong, us for US stocks, and tw (listed, e.g. tw2330) or two (OTC, e.g. two6488) for Taiwan.",
       "Price colours": "Price colours",
       "Red on rise": "Red on rise",
       "Green on rise": "Green on rise"
@@ -15821,7 +15821,7 @@
       "Chart grid (rows × columns)": "图表网格（行 × 列）",
       "Stock watchlist": "自选股列表",
       "Symbols (one per line, up to 20)": "股票代码（每行一个，最多 20 个）",
-      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "中国大陆用 sh、sz 或 bj，香港用 hk，美股用 us。",
+      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "中国大陆用 sh、sz 或 bj，香港用 hk，美股用 us，台股上市用 tw（如 tw2330）、上柜用 two（如 two6488）。",
       "Price colours": "涨跌颜色",
       "Red on rise": "红色表示上涨",
       "Green on rise": "绿色表示上涨"
@@ -15971,7 +15971,7 @@
       "Chart grid (rows × columns)": "圖表格線（列 × 欄）",
       "Stock watchlist": "自選股清單",
       "Symbols (one per line, up to 20)": "股票代碼（每行一個，最多 20 個）",
-      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "中國大陸用 sh、sz 或 bj，香港用 hk，美股用 us。",
+      "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "中國大陸用 sh、sz 或 bj，香港用 hk，美股用 us，台股上市用 tw（如 tw2330）、上櫃用 two（如 two6488）。",
       "Price colours": "漲跌色彩",
       "Red on rise": "紅色表示上漲",
       "Green on rise": "綠色表示上漲"
