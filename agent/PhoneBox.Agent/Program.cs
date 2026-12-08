@@ -382,7 +382,8 @@ app.MapPost("/api/pair/start", (ConfigStore cfg, PairingCodes codes) =>
     var hosts = Lan.Addresses();
     var fingerprint = Lan.Fingerprint(lanCert);
     var link = PairingCodes.Link(Environment.MachineName, fingerprint, lanCfg.Port, hosts, code);
-    var apk = $"https://github.com/NestorHuang/phonebox/releases/download/v{AppPaths.Version}/PhoneBox-{AppPaths.Version}.apk";
+    var appVersion = string.Join('.', AppPaths.Version.Split('.').Take(3)); // fork: 0.10.20.1 is agent-only, the app is in v0.10.20
+    var apk = $"https://github.com/NestorHuang/phonebox/releases/download/v{appVersion}/PhoneBox-{appVersion}.apk";
     return Results.Json(new
     {
         enabled = true,
