@@ -130,7 +130,7 @@ public sealed class TaiwanExtrasTests : IDisposable
             """);
         using var http = new HttpClient(new MisOnly());
         var stocks = new StockService(store, NullLogger<StockService>.Instance, http);
-        using var push = new PushStore(NullLogger<PushStore>.Instance);
+        using var push = new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_root, "data.json")); // never the real data.json
         var watch = new StockWatch(stocks, new TaiwanExtrasStore(extrasPath, NullLogger<TaiwanExtrasStore>.Instance), push, NullLogger<StockWatch>.Instance);
 
         watch.Poll(DateTimeOffset.Parse("2026-12-08T05:30:30Z")); // 13:30 Taipei, the fixture's last trade
@@ -220,7 +220,7 @@ public sealed class TaiwanExtrasTests : IDisposable
     {
         var path = Path.Combine(_root, "taiwan.json");
         await File.WriteAllTextAsync(path, """{"air":{"notifyAt":50},"quake":{"minMagnitude":4}}""");
-        using var push = new PushStore(NullLogger<PushStore>.Instance);
+        using var push = new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_root, "data.json")); // never the real data.json
         var info = new TaiwanInfo(new TaiwanExtrasStore(path, NullLogger<TaiwanExtrasStore>.Instance), push, NullLogger<TaiwanInfo>.Instance)
         {
             Http = new HttpClient(new PublicFeeds()),
