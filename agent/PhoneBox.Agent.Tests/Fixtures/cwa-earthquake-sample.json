@@ -1,0 +1,13 @@
+{"success":"true","result":{"resource_id":"E-A0015-001"},"records":{"datasetDescription":"地震報告","Earthquake":[
+{"EarthquakeNo":115123,"ReportType":"地震報告","ReportColor":"黃色","ReportContent":"12/07-14:03花蓮縣近海發生規模5.1有感地震，最大震度4級。",
+ "EarthquakeInfo":{"OriginTime":"2026-12-07 14:03:21","Source":"中央氣象署","FocalDepth":15.2,
+  "Epicenter":{"Location":"花蓮縣政府南南東方 26.0 公里 (位於花蓮縣近海)","EpicenterLatitude":23.77,"EpicenterLongitude":121.68},
+  "EarthquakeMagnitude":{"MagnitudeType":"芮氏規模","MagnitudeValue":5.1}},
+ "Intensity":{"ShakingArea":[
+  {"AreaDesc":"最大震度3級地區","CountyName":"宜蘭縣、臺東縣","AreaIntensity":"3級"},
+  {"AreaDesc":"最大震度4級地區","CountyName":"花蓮縣","AreaIntensity":"4級"}]}},
+{"EarthquakeNo":115122,"ReportContent":"12/05-03:11臺東縣近海發生規模4.3有感地震，最大震度2級。",
+ "EarthquakeInfo":{"OriginTime":"2026-12-05 03:11:09","FocalDepth":30.0,
+  "Epicenter":{"Location":"臺東縣政府東方 40.2 公里 (位於臺東縣近海)"},
+  "EarthquakeMagnitude":{"MagnitudeType":"芮氏規模","MagnitudeValue":4.3}},
+ "Intensity":{"ShakingArea":[{"AreaDesc":"最大震度2級地區","CountyName":"臺東縣","AreaIntensity":"2級"}]}}]}}

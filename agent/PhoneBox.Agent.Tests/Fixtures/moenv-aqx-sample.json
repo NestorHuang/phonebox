@@ -1,0 +1,3 @@
+{"fields":[{"id":"sitename","type":"text","info":{"label":"測站名稱"}}],"resource_id":"aqx_p_432","records":[
+{"sitename":"士林","county":"臺北市","aqi":"45","pollutant":"","status":"良好","pm2.5":"9","pm10":"20","publishtime":"2026/12/08 21:00:00","siteid":"11"},
+{"sitename":"中山","county":"臺北市","aqi":"112","pollutant":"細懸浮微粒","status":"對敏感族群不健康","pm2.5":"38","pm10":"55","publishtime":"2026/12/08 21:00:00","siteid":"12"}]}

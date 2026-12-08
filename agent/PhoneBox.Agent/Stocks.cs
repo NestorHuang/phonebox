@@ -32,7 +32,13 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         { Timeout = TimeSpan.FromMilliseconds(TimeoutMs), MaxResponseContentBufferSize = 2 * 1024 * 1024 };
 
     internal StockService(ConfigStore config, ILogger<StockService> log, HttpClient http) : this(config, log)
-        => _http = http;
+    {
+        _http = http;
+        Ticks = new TaiwanTicks(); // tests never read or write the user's recorded day
+    }
+
+    /// <summary>The day's Taiwan minute prices, recorded by StockWatch (TaiwanTicks.cs).</summary>
+    public TaiwanTicks Ticks { get; private set; } = new(Path.Combine(AppPaths.LocalDir, "tw-ticks.json"));
 
     [GeneratedRegex(@"v_(\w+)=""([^""]*)""")]
     private static partial Regex LineRe();
@@ -50,22 +56,35 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     public (List<StockQuote> Quotes, long Updated, string? Error) Snapshot()
     {
         var list = config.Get().Stocks.ToArray();
-        if (list.Length == 0) return ([], 0, null);
+        // codes only alerts or holdings use (TaiwanExtras.cs) are fetched with the watchlist, so the two never thrash the cache
+        var all = list.Union(ExtraCodes, StringComparer.Ordinal).ToArray();
+        if (all.Length == 0) return ([], 0, null);
 
-        var key = string.Join(",", list);
+        var key = string.Join(",", all);
         lock (_gate)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (key != _symbolsKey || now - _lastAttempt > 15_000)
             {
-                foreach (var stale in _cache.Keys.Except(list).ToList()) _cache.Remove(stale);
-                Fetch(list, now);
+                foreach (var stale in _cache.Keys.Except(all).ToList()) _cache.Remove(stale);
+                Fetch(all, now);
                 _symbolsKey = key;
                 _lastAttempt = now;
             }
             var quotes = list.Select(c => _cache.TryGetValue(c, out var q) ? q : null).Where(q => q is not null).Cast<StockQuote>().ToList();
             return (quotes, _updatedAt, _error);
         }
+    }
+
+    /// <summary>Codes to fetch besides the watchlist (set by StockWatch).</summary>
+    public IReadOnlyCollection<string> ExtraCodes { get; set; } = [];
+
+    /// <summary>The latest quote of every fetched code, watchlist and <see cref="ExtraCodes"/> alike, refreshed as
+    /// <see cref="Snapshot"/> would.</summary>
+    public IReadOnlyDictionary<string, StockQuote> AllQuotes()
+    {
+        Snapshot();
+        lock (_gate) return new Dictionary<string, StockQuote>(_cache);
     }
 
     private void Fetch(string[] symbols, long now)
@@ -115,7 +134,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
         var watchlist = config.Get().Stocks;
         if (selected is null || !watchlist.Contains(selected, StringComparer.Ordinal))
             return Task.FromResult(new MinuteResult(null, 0, "", 0, "code not in watchlist"));
-        if (TaiwanStocks.Owns(selected)) return Task.FromResult(new MinuteResult(null, 0, "", 0, "no intraday data"));
+        if (TaiwanStocks.Owns(selected)) return Task.FromResult(Ticks.Minutes(selected, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
         lock (_minuteGate)
         {
             var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();

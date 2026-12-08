@@ -109,9 +109,10 @@ public sealed class TaiwanStockTests : IDisposable
         Assert.Single(feed.Urls, TaiwanStocks.TwseDailyUrl);
         Assert.Single(feed.Urls, TaiwanStocks.TpexDailyUrl);
 
+        // nothing recorded yet: an empty chart from the agent's own ticks, never Tencent's minute feed
         var minutes = await stocks.MinutesAsync("tw2330");
-        Assert.Null(minutes.Points);
-        Assert.Equal("no intraday data", minutes.Error);
+        Assert.Empty(minutes.Points!);
+        Assert.Null(minutes.Error);
         Assert.DoesNotContain(feed.Urls, u => u.Contains("proxy.finance"));
     }
 
