@@ -20,6 +20,8 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     private readonly Lock _gate = new();
     private readonly HttpClient _http = Http;
     private TaiwanStocks? _taiwan; // tw/two codes (TaiwanStocks.cs); built on first use, after a test's HttpClient is set
+    private CnyesStocks? _cnyes; // us codes asked of cnyes first, for Traditional Chinese names (CnyesStocks.cs)
+    private CnyesStocks Cnyes => _cnyes ??= new CnyesStocks(_http, log);
     private Dictionary<string, StockQuote> _cache = [];
     private long _lastAttempt;
     private long _updatedAt;
@@ -70,9 +72,10 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
     {
         var next = new Dictionary<string, StockQuote>();
         (_taiwan ??= new TaiwanStocks(_http, log)).Fetch(symbols, next, now);
+        Cnyes.Fetch(symbols, next);
         try
         {
-            var others = symbols.Where(c => !TaiwanStocks.Owns(c)).ToArray();
+            var others = symbols.Where(c => !TaiwanStocks.Owns(c) && !next.ContainsKey(c)).ToArray();
             var url = "https://qt.gtimg.cn/q=" + string.Join(",", others.Select(Sanitize));
             var bytes = others.Length == 0 ? [] : _http.GetByteArrayAsync(url).ConfigureAwait(false).GetAwaiter().GetResult();
             // qt.gtimg.cn answers in GB18030 (some HK names use chars outside GB2312)
@@ -80,7 +83,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
             foreach (Match m in LineRe().Matches(text))
             {
                 var q = Parse(m.Groups[1].Value, m.Groups[2].Value.Split('~'));
-                if (q is not null && symbols.Contains(q.Code, StringComparer.Ordinal)) next[q.Code] = q;
+                if (q is not null && others.Contains(q.Code, StringComparer.Ordinal)) next[q.Code] = q;
             }
             if (next.Count == 0)
             {
@@ -132,6 +135,7 @@ public sealed partial class StockService(ConfigStore config, ILogger<StockServic
 
     private async Task<MinuteResult> FetchMinutesAsync(string code, MinuteResult? previous, long now)
     {
+        if (await Cnyes.MinutesAsync(code, now) is { } us) return us; // falls back to Tencent below when cnyes has none
         try
         {
             // the proxy endpoint also returns the qt block with yesterday's close
