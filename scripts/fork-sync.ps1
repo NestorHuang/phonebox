@@ -48,6 +48,7 @@ function Write-Step([string]$text) { Write-Host "`n==> $text" -ForegroundColor C
 
 # Runs a native program and stops on a non-zero exit code. A plain function (not an advanced one), so arguments such as
 # -C and --ff-only pass through untouched. Never give a helper a program's name: PowerShell would call the helper again.
+# Quote -p:Name=value arguments: unquoted, PowerShell splits them at the colon when they go through a function.
 function Invoke-Native {
     $exe, $rest = $args
     & (Get-Command $exe -CommandType Application | Select-Object -First 1) @rest
@@ -124,7 +125,7 @@ try {
 
     Write-Step "Building the $rid agent $version"
     Invoke-Native dotnet publish 'agent/PhoneBox.Agent' -c Release -f net10.0-windows10.0.19041.0 -r $rid `
-        --self-contained true -p:PublishSingleFile=true "-p:Version=$version" -o $out --nologo
+        --self-contained true '-p:PublishSingleFile=true' "-p:Version=$version" -o $out --nologo
     $built = (Get-Item (Join-Path $out 'PhoneBoxAgent.exe')).VersionInfo.ProductVersion
     if (-not $built.StartsWith("$version+")) { throw "The agent reports $built, not $version" }
     Write-Host "Built $built"
