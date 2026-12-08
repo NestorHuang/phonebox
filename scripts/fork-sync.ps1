@@ -1,27 +1,29 @@
 <#
 .SYNOPSIS
-  Fork only (NestorHuang/phonebox): bring an upstream release into the fork and publish it with Taiwan stocks.
+  Fork only (NestorHuang/phonebox): bring upstream into the fork and publish a release built from tw-stocks.
 
 .DESCRIPTION
   1. Fetches ersinkoc/phonebox, fast-forwards main to upstream/main and pushes it (main never carries fork changes).
   2. Rebases tw-stocks onto main and pushes it with --force-with-lease. A conflict stops the script with the rebase
      still in progress: resolve it, run "git rebase --continue", then run the script again.
-  3. Runs the agent tests (three symlink tests that also fail on upstream main on this Windows machine are left out).
-  4. Builds the self-contained Windows agent from tw-stocks.
-  5. Downloads the upstream-signed phone app of the same version and checks it against upstream's SHA256SUMS
-     (the phone keeps upstream's signature, so it updates without a reinstall).
-  6. Creates release v<version> on the fork with the APK, PhoneBoxAgent-<version>-win-x64.zip and SHA256SUMS.
-     The agent's updater (updates.repo = NestorHuang/phonebox) then installs it on the computer and the phone.
-
-  The version is the one in agent/PhoneBox.Agent/PhoneBox.Agent.csproj after the rebase. The script stops when upstream
-  has not published that version yet, or when the fork already has it.
+  3. Picks the release:
+     - base release v<X.Y.Z> (the version in PhoneBox.Agent.csproj) when the fork does not have it yet. It needs the
+       upstream release of that version: its phone app (upstream-signed, checked against upstream's SHA256SUMS) is
+       published beside the agent, so the phone updates without a reinstall.
+     - otherwise a fork-only release v<X.Y.Z.N> (the next N) with the agent alone. It has no phone app on purpose: the
+       updater compares the release version with the phone's, and would reinstall the same X.Y.Z app at every check.
+       Nothing is published when tw-stocks has not changed since the fork's last release.
+  4. Runs the agent tests (three symlink tests that also fail on upstream main on this Windows machine are left out).
+  5. Builds the self-contained Windows agent from tw-stocks with that version.
+  6. Creates the release on the fork with --latest. The agent's updater (updates.repo = NestorHuang/phonebox) then
+     installs it on the computer and, for a base release, on the phone.
 
 .PARAMETER DryRun
   Does everything locally (fast-forward, rebase, tests, build, package) but pushes nothing and creates no release.
   The files are left in the folder it prints.
 
 .PARAMETER SkipTests
-  Skips step 3.
+  Skips the agent tests.
 
 .EXAMPLE
   .\scripts\fork-sync.ps1 -DryRun
@@ -42,142 +44,158 @@ $knownFailures = @(
     'PhoneBox.Agent.Tests.CursorHookTests.ALinkWindowsCannotFollowIsNotReplaced'
 )
 
-function Step([string]$text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
-function Run {
-    # runs a native command and stops on a non-zero exit code; a plain function, so -C and --ff-only pass through
+function Write-Step([string]$text) { Write-Host "`n==> $text" -ForegroundColor Cyan }
+
+# Runs a native program and stops on a non-zero exit code. A plain function (not an advanced one), so arguments such as
+# -C and --ff-only pass through untouched. Never give a helper a program's name: PowerShell would call the helper again.
+function Invoke-Native {
     $exe, $rest = $args
-    & $exe @rest
+    & (Get-Command $exe -CommandType Application | Select-Object -First 1) @rest
     if ($LASTEXITCODE) { throw "$exe $($rest -join ' ') failed (exit $LASTEXITCODE)" }
 }
-function Git { Run git -C $root @args }
+
+function Get-Sha256([string]$path) { (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 
 Push-Location $root
 try {
-    Step 'Checking the working tree'
+    Write-Step 'Checking the working tree'
     if (git status --porcelain) { throw 'The working tree has uncommitted changes: commit or stash them first.' }
-    if (Test-Path (Join-Path $root '.git/rebase-merge')) { throw 'A rebase is in progress: finish it (git rebase --continue) or abort it first.' }
+    if ((Test-Path '.git/rebase-merge') -or (Test-Path '.git/rebase-apply')) {
+        throw 'A rebase is in progress: finish it (git rebase --continue) or abort it first.'
+    }
     gh auth status *> $null
     if ($LASTEXITCODE) { throw 'gh is not signed in: run "gh auth login" first.' }
-    if (-not (git remote | Select-String -SimpleMatch -Quiet 'upstream')) {
-        Git remote add upstream "https://github.com/$upstreamRepo.git"
-    }
+    if (-not ((git remote) -contains 'upstream')) { Invoke-Native git remote add upstream "https://github.com/$upstreamRepo.git" }
 
-    Step "Fetching $upstreamRepo"
-    Git fetch upstream --no-tags
-    Git fetch origin --no-tags
+    Write-Step "Fetching $upstreamRepo and $forkRepo"
+    Invoke-Native git fetch upstream --no-tags
+    Invoke-Native git fetch origin --no-tags
 
-    Step 'Fast-forwarding main to upstream/main'
-    Git checkout main
-    Git merge --ff-only upstream/main
-    if (-not $DryRun) { Git push origin main }
+    Write-Step 'Fast-forwarding main to upstream/main'
+    Invoke-Native git checkout main
+    Invoke-Native git merge --ff-only upstream/main
+    if (-not $DryRun) { Invoke-Native git push origin main }
 
-    Step "Rebasing $branch onto main"
-    Git checkout $branch
-    $before = git rev-parse HEAD
+    Write-Step "Rebasing $branch onto main"
+    Invoke-Native git checkout $branch
     git rebase main
-    if ($LASTEXITCODE) {
-        throw "The rebase stopped on a conflict. Resolve it, run 'git rebase --continue', then run this script again."
-    }
+    if ($LASTEXITCODE) { throw "The rebase stopped on a conflict. Resolve it, run 'git rebase --continue', then run this script again." }
     $head = git rev-parse HEAD
-    if (-not $DryRun -and $head -ne $before) { Git push --force-with-lease origin $branch }
-    elseif (-not $DryRun) {
-        $remote = ((git ls-remote origin "refs/heads/$branch") -split '\s+')[0]
-        if ($remote -ne $head) { Git push --force-with-lease origin $branch }
+    $remoteHead = ((git ls-remote origin "refs/heads/$branch") -split '\s+')[0]
+    if (-not $DryRun -and $remoteHead -ne $head) { Invoke-Native git push --force-with-lease origin $branch }
+
+    $csproj = [xml](Get-Content 'agent/PhoneBox.Agent/PhoneBox.Agent.csproj' -Raw)
+    $base = $csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1
+    if ($base -notmatch '^\d+\.\d+\.\d+$') { throw "Unexpected <Version> in PhoneBox.Agent.csproj: '$base'" }
+
+    Write-Step 'Choosing the release'
+    $forkTags = @(gh release list --repo $forkRepo --limit 200 --json tagName --jq '.[].tagName')
+    if ($LASTEXITCODE) { throw "Could not list the releases of $forkRepo" }
+    if ($forkTags -notcontains "v$base") {
+        gh release view "v$base" --repo $upstreamRepo --json tagName *> $null
+        if ($LASTEXITCODE) { throw "$upstreamRepo has no release v$base yet (main is ahead of its last release). Run this again once it is published." }
+        $version = $base
+        $withApp = $true
     }
-
-    $csproj = [xml](Get-Content (Join-Path $root 'agent/PhoneBox.Agent/PhoneBox.Agent.csproj') -Raw)
-    $version = ($csproj.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1)
-    if (-not $version) { throw 'Could not read <Version> from PhoneBox.Agent.csproj' }
+    else {
+        $patches = $forkTags | Where-Object { $_ -match "^v$([regex]::Escape($base))\.(\d+)$" } | ForEach-Object { [int]$Matches[1] }
+        $last = ($patches | Measure-Object -Maximum).Maximum
+        $lastTag = if ($last) { "v$base.$last" } else { "v$base" }
+        $lastSha = gh api "repos/$forkRepo/commits/$lastTag" --jq '.sha'
+        if ($LASTEXITCODE) { throw "Could not resolve $lastTag on $forkRepo" }
+        if ($lastSha -eq $head -and -not $DryRun) { throw "$branch has not changed since $lastTag. Nothing to publish." }
+        $version = "$base.$([int]$last + 1)"
+        $withApp = $false
+    }
     $tag = "v$version"
-    Write-Host "Version $version ($branch at $($head.Substring(0, 8)))"
-
-    Step "Checking the releases of $tag"
-    gh release view $tag --repo $upstreamRepo --json tagName *> $null
-    if ($LASTEXITCODE) { throw "$upstreamRepo has no release $tag yet (main is ahead of its last release). Run this again once it is published." }
-    gh release view $tag --repo $forkRepo --json tagName *> $null
-    $forkHasIt = -not $LASTEXITCODE
-    if ($forkHasIt -and -not $DryRun) { throw "$forkRepo already has $tag. Nothing to publish." }
-    if ($forkHasIt) { Write-Warning "$forkRepo already has $tag (dry run: packaging anyway)" }
+    Write-Host "$tag from $branch at $($head.Substring(0, 8)) ($(if ($withApp) { 'agent and phone app' } else { 'agent only; the phone keeps its app' }))"
 
     if (-not $SkipTests) {
-        Step 'Running the agent tests'
+        Write-Step 'Running the agent tests'
         $filter = ($knownFailures | ForEach-Object { "FullyQualifiedName!=$_" }) -join '&'
-        Run dotnet test (Join-Path $root 'agent/PhoneBox.Agent.Tests') --filter $filter --nologo
+        Invoke-Native dotnet test 'agent/PhoneBox.Agent.Tests' --filter $filter --nologo
     }
 
     $work = Join-Path ([IO.Path]::GetTempPath()) "phonebox-release-$version"
     if (Test-Path $work) { Remove-Item $work -Recurse -Force }
     $out = Join-Path $work 'agent'
-    $upstreamDir = Join-Path $work 'upstream'
     $dist = Join-Path $work 'dist'
-    New-Item -ItemType Directory -Force $out, $upstreamDir, $dist | Out-Null
+    New-Item -ItemType Directory -Force $out, $dist | Out-Null
 
-    Step "Building the $rid agent"
-    Run dotnet publish (Join-Path $root 'agent/PhoneBox.Agent') -c Release -f net10.0-windows10.0.19041.0 -r $rid `
-        --self-contained true -p:PublishSingleFile=true -o $out --nologo
+    Write-Step "Building the $rid agent $version"
+    Invoke-Native dotnet publish 'agent/PhoneBox.Agent' -c Release -f net10.0-windows10.0.19041.0 -r $rid `
+        --self-contained true -p:PublishSingleFile=true "-p:Version=$version" -o $out --nologo
     $built = (Get-Item (Join-Path $out 'PhoneBoxAgent.exe')).VersionInfo.ProductVersion
     if (-not $built.StartsWith("$version+")) { throw "The agent reports $built, not $version" }
     Write-Host "Built $built"
 
-    Step "Downloading the upstream phone app $version"
-    $apk = "PhoneBox-$version.apk"
-    $upstreamSums = "SHA256SUMS-$version.txt"
-    Run gh release download $tag --repo $upstreamRepo --dir $upstreamDir --pattern $apk --pattern $upstreamSums
-    $expected = (Get-Content (Join-Path $upstreamDir $upstreamSums) |
-        Where-Object { $_ -match "^([0-9a-fA-F]{64}) [ *]?$([regex]::Escape($apk))$" } |
-        ForEach-Object { $Matches[1].ToLowerInvariant() } | Select-Object -First 1)
-    if (-not $expected) { throw "$apk is not listed in upstream's $upstreamSums" }
-    $actual = (Get-FileHash (Join-Path $upstreamDir $apk) -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actual -ne $expected) { throw "$apk does not match upstream's checksum" }
-    Write-Host "$apk matches upstream's SHA256SUMS"
+    $assets = @()
+    if ($withApp) {
+        Write-Step "Downloading the upstream phone app $version"
+        $upstreamDir = Join-Path $work 'upstream'
+        New-Item -ItemType Directory -Force $upstreamDir | Out-Null
+        $apk = "PhoneBox-$version.apk"
+        $upstreamSums = "SHA256SUMS-$version.txt"
+        Invoke-Native gh release download $tag --repo $upstreamRepo --dir $upstreamDir --pattern $apk --pattern $upstreamSums
+        $expected = Get-Content (Join-Path $upstreamDir $upstreamSums) |
+            Where-Object { $_ -match "^([0-9a-fA-F]{64}) [ *]?$([regex]::Escape($apk))$" } |
+            ForEach-Object { $Matches[1].ToLowerInvariant() } | Select-Object -First 1
+        if (-not $expected) { throw "$apk is not listed in upstream's $upstreamSums" }
+        if ((Get-Sha256 (Join-Path $upstreamDir $apk)) -ne $expected) { throw "$apk does not match upstream's checksum" }
+        Write-Host "$apk matches upstream's SHA256SUMS"
+        Copy-Item (Join-Path $upstreamDir $apk) $dist
+        $assets += $apk
+    }
 
-    Step 'Packaging'
-    Copy-Item (Join-Path $upstreamDir $apk) $dist
+    Write-Step 'Packaging'
     $zip = "PhoneBoxAgent-$version-$rid.zip"
     Compress-Archive -Path (Join-Path $out '*') -DestinationPath (Join-Path $dist $zip) -Force
+    $assets += $zip
     $sums = "SHA256SUMS-$version.txt"
-    $lines = foreach ($name in @($apk, $zip)) {
-        '{0}  {1}' -f (Get-FileHash (Join-Path $dist $name) -Algorithm SHA256).Hash.ToLowerInvariant(), $name
-    }
+    $lines = foreach ($name in $assets) { '{0}  {1}' -f (Get-Sha256 (Join-Path $dist $name)), $name }
     [IO.File]::WriteAllText((Join-Path $dist $sums), ($lines -join "`n") + "`n")
+    $assets += $sums
     Get-Content (Join-Path $dist $sums)
 
+    $appLine = if ($withApp) {
+        "- ``PhoneBox-$version.apk``: the unchanged, upstream-signed phone app from $upstreamRepo v$version (SHA-256 matches upstream's SHA256SUMS)."
+    } else {
+        "- No phone app: keep PhoneBox $base from [v$base](https://github.com/$forkRepo/releases/tag/v$base) (fork-only release)."
+    }
     $notes = Join-Path $work 'notes.md'
     @"
-PhoneBox $version with Taiwan stocks (fork of [$upstreamRepo](https://github.com/$upstreamRepo/releases/tag/$tag), branch ``$branch``).
+PhoneBox $version with Taiwan stocks (fork of [$upstreamRepo](https://github.com/$upstreamRepo) $base, branch ``$branch`` at $($head.Substring(0, 8))).
 
-- Stocks widget: Taiwan codes, ``tw2330`` for listed (TWSE) and ``two6488`` for OTC (TPEx) stocks, ``twt00`` for the TAIEX. Price list only (no intraday chart).
+- Stocks widget: Taiwan codes, ``tw2330`` for listed (TWSE) and ``two6488`` for OTC (TPEx) stocks, ``twt00`` for the TAIEX (price list only). US quotes and charts from cnyes (鉅亨網) with Traditional Chinese names.
 - Updates come from this fork, and the pairing QR opens this fork's GitHub Pages.
 
 Assets:
 - ``$zip``: the Windows agent built from ``$branch`` (not Authenticode-signed).
-- ``$apk``: the unchanged, upstream-signed phone app from $upstreamRepo $tag (SHA-256 matches upstream's SHA256SUMS).
+$appLine
 - ``$sums``: checksums the agent's updater checks.
 
 Closing quotes: 臺灣證券交易所 / 證券櫃檯買賣中心, Open Government Data License, version 1.0.
 "@ | Set-Content $notes -Encoding utf8
 
     if ($DryRun) {
-        Step 'Dry run: nothing was pushed and no release was created'
+        Write-Step 'Dry run: nothing was pushed and no release was created'
         Write-Host "The release files are in $dist"
         return
     }
 
-    Step "Creating $tag on $forkRepo"
-    Run gh release create $tag --repo $forkRepo --target $head --title "PhoneBox $version (Taiwan stocks)" `
-        --notes-file $notes --latest (Join-Path $dist $apk) (Join-Path $dist $zip) (Join-Path $dist $sums)
+    Write-Step "Creating $tag on $forkRepo"
+    Invoke-Native gh release create $tag --repo $forkRepo --target $head --title "PhoneBox $version (Taiwan stocks)" `
+        --notes-file $notes --latest @($assets | ForEach-Object { Join-Path $dist $_ })
 
-    Step 'Checking the published files'
+    Write-Step 'Checking the published files'
     $check = Join-Path $work 'check'
     New-Item -ItemType Directory -Force $check | Out-Null
-    Run gh release download $tag --repo $forkRepo --dir $check
-    foreach ($name in @($apk, $zip)) {
-        $published = (Get-FileHash (Join-Path $check $name) -Algorithm SHA256).Hash.ToLowerInvariant()
-        $local = (Get-FileHash (Join-Path $dist $name) -Algorithm SHA256).Hash.ToLowerInvariant()
-        if ($published -ne $local) { throw "$name on GitHub does not match the local copy" }
+    Invoke-Native gh release download $tag --repo $forkRepo --dir $check
+    foreach ($name in $assets) {
+        if ((Get-Sha256 (Join-Path $check $name)) -ne (Get-Sha256 (Join-Path $dist $name))) { throw "$name on GitHub does not match the local copy" }
     }
     Write-Host "Published https://github.com/$forkRepo/releases/tag/$tag"
-    Write-Host 'The agent installs it on its next update check (computer, then the phone over USB).'
+    Write-Host 'The agent installs it at its next update check.'
 }
 finally {
     Pop-Location
