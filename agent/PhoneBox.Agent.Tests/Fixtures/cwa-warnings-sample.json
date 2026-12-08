@@ -1,0 +1,9 @@
+{"success":"true","result":{"resource_id":"W-C0033-002"},"records":{"record":[
+{"datasetInfo":{"datasetDescription":"陸上颱風警報","datasetLanguage":"zh-TW","issueTime":"2026-09-02 08:30:00","update":"2026-09-02 08:45:00"},
+ "contents":{"content":{"contentLanguage":"zh-TW","contentText":"中度颱風 X 的暴風圈已進入臺灣東半部陸地，各地應嚴加戒備。"}},
+ "hazardConditions":{"hazards":{"hazard":[{"info":{"language":"zh-TW","phenomena":"颱風","significance":"警報",
+  "affectedAreas":{"location":[{"locationName":"花蓮縣"},{"locationName":"臺東縣"},{"locationName":"宜蘭縣"},{"locationName":"臺北市"}]}}}]}}},
+{"datasetInfo":{"datasetDescription":"豪雨特報","issueTime":"2026-09-02 09:10:00"},
+ "contents":{"content":{"contentText":"颱風外圍環流影響，花蓮地區有豪雨發生的機率。"}},
+ "hazardConditions":{"hazards":{"hazard":[{"info":{"phenomena":"豪雨","significance":"特報",
+  "affectedAreas":{"location":[{"locationName":"花蓮縣"}]}}}]}}}]}}
