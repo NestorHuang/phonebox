@@ -3,7 +3,8 @@
   Fork only (NestorHuang/phonebox): bring upstream into the fork and publish a release built from tw-stocks.
 
 .DESCRIPTION
-  1. Fetches ersinkoc/phonebox, fast-forwards main to upstream/main and pushes it (main never carries fork changes).
+  1. Fetches ersinkoc/phonebox, fast-forwards main to upstream/main (or to the release tag given with -Upstream) and
+     pushes it (main never carries fork changes).
   2. Rebases tw-stocks onto main and pushes it with --force-with-lease. A conflict stops the script with the rebase
      still in progress: resolve it, run "git rebase --continue", then run the script again.
   3. Picks the release:
@@ -18,6 +19,10 @@
   6. Creates the release on the fork with --latest. The agent's updater (updates.repo = NestorHuang/phonebox) then
      installs it on the computer and, for a base release, on the phone.
 
+.PARAMETER Upstream
+  What to sync to: 'main' (default, upstream's main branch) or one of upstream's release tags such as v0.11.0. A tag
+  keeps the agent in step with the phone app of that release when upstream's main has moved on past it.
+
 .PARAMETER DryRun
   Does everything locally (fast-forward, rebase, tests, build, package) but pushes nothing and creates no release.
   The files are left in the folder it prints.
@@ -29,8 +34,10 @@
   .\scripts\fork-sync.ps1 -DryRun
 .EXAMPLE
   .\scripts\fork-sync.ps1
+.EXAMPLE
+  .\scripts\fork-sync.ps1 -Upstream v0.11.0
 #>
-param([switch]$DryRun, [switch]$SkipTests)
+param([string]$Upstream = 'main', [switch]$DryRun, [switch]$SkipTests)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
@@ -72,9 +79,16 @@ try {
     Invoke-Native git fetch upstream --no-tags
     Invoke-Native git fetch origin --no-tags
 
-    Write-Step 'Fast-forwarding main to upstream/main'
+    if ($Upstream -eq 'main') { $target = 'upstream/main' }
+    elseif ($Upstream -match '^v\d+\.\d+\.\d+$') {
+        Invoke-Native git fetch upstream --no-tags "+refs/tags/${Upstream}:refs/tags/$Upstream"
+        $target = "refs/tags/$Upstream"
+    }
+    else { throw "-Upstream takes 'main' or a release tag such as v0.11.0, not '$Upstream'" }
+
+    Write-Step "Fast-forwarding main to $Upstream"
     Invoke-Native git checkout main
-    Invoke-Native git merge --ff-only upstream/main
+    Invoke-Native git merge --ff-only "$target^{commit}"
     if (-not $DryRun) { Invoke-Native git push origin main }
 
     Write-Step "Rebasing $branch onto main"
