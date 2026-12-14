@@ -15,7 +15,9 @@
        updater compares the release version with the phone's, and would reinstall the same X.Y.Z app at every check.
        Nothing is published when tw-stocks has not changed since the fork's last release.
   4. Runs the agent tests (three symlink tests that also fail on upstream main on this Windows machine are left out).
-  5. Builds the self-contained Windows agent from tw-stocks with that version.
+  5. Builds the self-contained Windows agent from tw-stocks with that version, and its installer
+     (PhoneBox-<version>-win-x64-setup.exe, Inno Setup 6: winget install JRSoftware.InnoSetup). The zip stays: it is
+     what the agent's updater installs.
   6. Creates the release on the fork with --latest. The agent's updater (updates.repo = NestorHuang/phonebox) then
      installs it on the computer and, for a base release, on the phone.
 
@@ -166,6 +168,11 @@ try {
     $zip = "PhoneBoxAgent-$version-$rid.zip"
     Compress-Archive -Path (Join-Path $out '*') -DestinationPath (Join-Path $dist $zip) -Force
     $assets += $zip
+    $setup = "PhoneBox-$version-$rid-setup.exe"
+    Invoke-Native pwsh -NoProfile -File (Join-Path $root 'tools/make-windows-installer.ps1') -Exe (Join-Path $out 'PhoneBoxAgent.exe') `
+        -Version $version -OutDir $dist
+    if (-not (Test-Path (Join-Path $dist $setup))) { throw "$setup was not built" }
+    $assets += $setup
     $sums = "SHA256SUMS-$version.txt"
     $lines = foreach ($name in $assets) { '{0}  {1}' -f (Get-Sha256 (Join-Path $dist $name)), $name }
     [IO.File]::WriteAllText((Join-Path $dist $sums), ($lines -join "`n") + "`n")
@@ -185,7 +192,8 @@ PhoneBox $version with Taiwan stocks (fork of [$upstreamRepo](https://github.com
 - Updates come from this fork, and the pairing QR opens this fork's GitHub Pages.
 
 Assets:
-- ``$zip``: the Windows agent built from ``$branch`` (not Authenticode-signed).
+- ``$setup``: Windows installer for a new install (per user, no admin rights; not Authenticode-signed, so SmartScreen may warn).
+- ``$zip``: the Windows agent built from ``$branch`` (not Authenticode-signed), which the agent's updater installs.
 $appLine
 - ``$sums``: checksums the agent's updater checks.
 
