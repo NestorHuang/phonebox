@@ -74,3 +74,11 @@ dependencies {
     // Runs MainActivity on the JVM for the WebView renderer-loss regression test (#1335)
     testImplementation("org.robolectric:robolectric:4.14.1")
 }
+
+// Fork (NestorHuang/phonebox): scripts/fork-sync.ps1 builds the phone app with the release's own version, signed with
+// the fork's key, so PHONEBOX_VERSION_NAME / PHONEBOX_VERSION_CODE override the two values above. Kept apart from
+// defaultConfig so upstream's version bumps never conflict with it.
+android.defaultConfig {
+    signingValue("PHONEBOX_VERSION_NAME")?.let { versionName = it }
+    signingValue("PHONEBOX_VERSION_CODE")?.let { versionCode = it.toInt() }
+}
