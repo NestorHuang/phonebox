@@ -46,6 +46,13 @@ class PairingClipboardTest {
     }
 
     @Test
+    fun theForksLinkIsAccepted() {
+        // fork: the fork's agent puts its own GitHub Pages in the QR code
+        assertEquals(fingerprint, asLink(link(host = "nestorhuang.github.io/phonebox/pair/")).fingerprint)
+        assertSame(PairingClipboard.Result.NotALink, PairingClipboard.accept(link(host = "nestorhuang.github.io/other/")))
+    }
+
+    @Test
     fun theOpenInPhoneBoxFormIsAcceptedToo() {
         val l = asLink("phonebox://pair?v=1&pc=Desk&fp=$fingerprint&port=8766&h=192.168.0.222&c=$code")
         assertEquals(code, l.code)

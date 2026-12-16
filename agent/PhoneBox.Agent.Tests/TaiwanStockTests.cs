@@ -28,6 +28,28 @@ public sealed class TaiwanStockTests : IDisposable
     }
 
     [Theory]
+    [InlineData("ersinkoc/phonebox")]
+    [InlineData(" ErsinKoc/PhoneBox ")]
+    [InlineData("")]
+    public void UpdatesStayOnTheFork(string repo)
+    {
+        // a config.json from upstream's agent names upstream's repo, which would swap this build for upstream's
+        var path = Path.Combine(_root, "config.json");
+        File.WriteAllText(path, $$$"""{"updates":{"auto":true,"repo":"{{{repo}}}"}}""");
+
+        Assert.Equal("NestorHuang/phonebox", new ConfigStore(path).Get().Updates.Repo);
+    }
+
+    [Fact]
+    public void AnotherForkCanStillBeChosen()
+    {
+        var path = Path.Combine(_root, "config.json");
+        File.WriteAllText(path, """{"updates":{"repo":"someone/phonebox"}}""");
+
+        Assert.Equal("someone/phonebox", new ConfigStore(path).Get().Updates.Repo);
+    }
+
+    [Theory]
     [InlineData("tw2330", "tse_2330.tw")]
     [InlineData("twt00", "tse_t00.tw")]
     [InlineData("tw00631l", "tse_00631L.tw")]

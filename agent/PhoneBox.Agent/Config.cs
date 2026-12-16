@@ -1964,7 +1964,10 @@ public sealed partial class ConfigStore(string path)
         c.Vibe.TimeoutSec = Math.Clamp(c.Vibe.TimeoutSec, 10, 3600);
         c.OpenCode.AlwaysCountdownSec = Math.Clamp(c.OpenCode.AlwaysCountdownSec, 0, 60);
         c.WorkBuddy.AlwaysCountdownSec = Math.Clamp(c.WorkBuddy.AlwaysCountdownSec, 0, 60);
-        if (string.IsNullOrWhiteSpace(c.Updates.Repo)) c.Updates.Repo = "NestorHuang/phonebox";
+        // fork: a config.json written by upstream's agent names upstream's repo, which would replace this build with
+        // upstream's (no Taiwan stocks, upstream pairing) at the next update check
+        if (string.IsNullOrWhiteSpace(c.Updates.Repo) || string.Equals(c.Updates.Repo.Trim(), "ersinkoc/phonebox", StringComparison.OrdinalIgnoreCase))
+            c.Updates.Repo = "NestorHuang/phonebox";
         c.Lan.Port = Math.Clamp(c.Lan.Port, 1024, 65535);
         c.Lan.ExtraHosts = Lan.NormalizeExtraHosts(c.Lan.ExtraHosts);
         c.Lan.BrowserHosts = PhoneBox.Agent.BrowserPanel.NormalizeHosts(c.Lan.BrowserHosts);

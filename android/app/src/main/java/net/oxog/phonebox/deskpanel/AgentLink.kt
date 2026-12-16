@@ -935,10 +935,13 @@ class AgentLink(private val context: Context) {
              * never reaches a web server) or phonebox://pair?v=1&... (the "Open in PhoneBox" button on that page).
              * Anything malformed returns null.
              */
+            private val PAIR_HOSTS = setOf("nestorhuang.github.io", "ersinkoc.github.io")
+
             fun parse(uri: Uri?): PairLink? {
                 if (uri == null) return null
                 val raw = when {
-                    uri.scheme == "https" && uri.host == "ersinkoc.github.io" && uri.path?.startsWith("/phonebox/pair") == true -> uri.encodedFragment
+                    // fork: the fork's agent links to its own GitHub Pages; upstream's link keeps working too
+                    uri.scheme == "https" && uri.host in PAIR_HOSTS && uri.path?.startsWith("/phonebox/pair") == true -> uri.encodedFragment
                     uri.scheme == "phonebox" && uri.host == "pair" -> uri.encodedQuery
                     else -> null
                 } ?: return null

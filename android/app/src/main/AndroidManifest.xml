@@ -77,6 +77,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="ersinkoc.github.io" android:pathPrefix="/phonebox/pair" />
+                <!-- fork: the fork's agent puts its own GitHub Pages in the QR code -->
+                <data android:scheme="https" android:host="nestorhuang.github.io" android:pathPrefix="/phonebox/pair" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
